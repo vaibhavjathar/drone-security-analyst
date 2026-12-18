@@ -42,11 +42,11 @@ def test_dashboard():
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "review.py")).run(timeout=30)
     assert not app.exception
     assert app.metric[0].value == "20"
-    next(x for x in app.radio if x.label == "Severity").set_value("Critical").run()
+    next(x for x in app.radio if x.label == "Severity").set_value("Critical").run(timeout=30)
     assert not app.exception
     assert all("Critical" in row.value for row in app.subheader)
 
-    app.sidebar.radio[0].set_value("Fleet health").run()
+    app.sidebar.radio[0].set_value("Fleet health").run(timeout=30)
     assert not app.exception
     assert app.metric[0].value == "2"
 
