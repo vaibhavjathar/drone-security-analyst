@@ -22,3 +22,7 @@ For local notes start the email project's model_server.py on port 8090. Qwen sel
 For optional cloud captions put GROQ_API_KEY and GROQ_VISION_MODEL=qwen/qwen3.8-27b in drone/.env, restart Streamlit, and explicitly select Groq before analyzing. Only sample clips you may share should be used. This option sends selected frames to the provider. The local note step remains independent.
 
 Set TELEMETRY_DB=.runtime/fleet.db when starting uvicorn to retain samples across starts. Run one process. The database includes locations and timestamps, has no automatic expiration and should remain private. Use synthetic coordinates. With the variable unset the original memory-only behavior remains.
+
+### Local telemetry recovery
+
+The first open of a legacy readings database replays its history once. Fleet checkpoints then preserve the most recent sample per device every 500 observations. The two newest checkpoints allow a single writer to restore the last 500 visible readings and their anomaly context by replaying at most 999 consecutive rows. The original readings are kept. Protect the database and checkpoints together because both can include location data.

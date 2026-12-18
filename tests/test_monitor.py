@@ -82,7 +82,7 @@ def test_bounded_sampling_and_local_labels(tmp_path, monkeypatch):
 
 
 def test_telemetry_restart(tmp_path):
-    from src.telemetry import Fleet, Sample
+    from src.fleet import Fleet, Sample
     path = str(tmp_path / "readings.db")
     point = Sample(device="d",timestamp="2026-01-01T00:00:00Z",latitude=2,longitude=3,battery=10,altitude=4)
     Fleet(path).observe(point)
