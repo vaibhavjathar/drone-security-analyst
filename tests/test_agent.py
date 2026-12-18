@@ -40,7 +40,14 @@ def logger(tmp_path):
 
 @pytest.fixture
 def indexer(tmp_path):
-    return FrameIndexer(persist_dir=str(tmp_path / "test_chroma"))
+    # Deterministic embeddings keep Chroma integration independent of model downloads.
+    import numpy as np
+
+    class TestEncoder:
+        def encode(self, text):
+            return np.array([float(w in text.lower()) for w in ("truck", "person", "frame")] + [0.1])
+
+    return FrameIndexer(persist_dir=str(tmp_path / "test_chroma"), encoder=TestEncoder())
 
 
 # test the simulator

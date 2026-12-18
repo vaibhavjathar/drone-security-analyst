@@ -217,8 +217,12 @@ def main() -> None:
     context_manager = ContextManager(window_size=10)
     alert_engine    = AlertEngine()
     logger          = EventLogger(db_path="security_events.db")
-    indexer         = FrameIndexer(persist_dir="./chroma_db")
-    agent           = SecurityAgent(logger, indexer, context_manager)
+    indexer = agent = None
+    try:
+        indexer = FrameIndexer(persist_dir="./chroma_db")
+        agent = SecurityAgent(logger, indexer, context_manager)
+    except Exception as exc:
+        print(f"Enrichment initialization failed: {type(exc).__name__}. Continuing with rules.")
 
     # choose input source
     if args.mode == "video":
@@ -275,10 +279,10 @@ def main() -> None:
         # 5b. check custom NL detection rules (if any)
         if custom_rules:
             from src.custom_detector import CustomDetector
-            custom_alerts = CustomDetector.check_rules(
-                custom_rules, frame, analysis
-            )
-            rule_alerts.extend(custom_alerts)
+            try:
+                rule_alerts.extend(CustomDetector.check_rules(custom_rules, frame, analysis))
+            except Exception as exc:
+                print(f"Custom detector unavailable: {type(exc).__name__}")
 
         all_rule_alerts.extend(rule_alerts)
 
@@ -338,7 +342,8 @@ def main() -> None:
         print("  [Warning] Session summary generation failed. Check the Streamlit dashboard for details.")
 
     # show the search feature
-    run_demo_query(indexer, logger)
+    if indexer is not None:
+        run_demo_query(indexer, logger)
 
     # bonus 2: Q&A────
     try:

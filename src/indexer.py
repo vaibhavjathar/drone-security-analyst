@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 
 import chromadb
-from sentence_transformers import SentenceTransformer
+
 
 
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"   # 80 MB, downloads once, then cached
@@ -20,7 +20,7 @@ COLLECTION_NAME = "security_frames"
 class FrameIndexer:
     """Store frame descriptions in ChromaDB and search them by meaning."""
 
-    def __init__(self, persist_dir: str = "./chroma_db"):
+    def __init__(self, persist_dir: str = "./chroma_db", encoder=None):
         self.persist_dir = persist_dir
         # Persist data to disk so it survives across sessions
         os.makedirs(self.persist_dir, exist_ok=True)
@@ -33,7 +33,10 @@ class FrameIndexer:
         )
 
         # use a local model — no API calls, no quota issues
-        self._encoder = SentenceTransformer(EMBEDDING_MODEL)
+        if encoder is None:
+            from sentence_transformers import SentenceTransformer
+            encoder = SentenceTransformer(EMBEDDING_MODEL)
+        self._encoder = encoder
 
     # ──────────────────────────────────────────────
     # Write

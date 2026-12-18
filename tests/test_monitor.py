@@ -1,7 +1,7 @@
 from unittest.mock import Mock
 import cv2
 import numpy as np
-import pytest
+from pathlib import Path
 from src.logger import EventLogger
 from src.replay import replay
 from src.video_processor import VideoProcessor
@@ -39,7 +39,7 @@ def test_rule_evidence(tmp_path):
 
 
 def test_dashboard():
-    app = AppTest.from_file("review.py").run(timeout=30)
+    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "review.py")).run(timeout=30)
     assert not app.exception
     assert app.metric[0].value == "20"
     app.radio[0].set_value("Critical").run()
