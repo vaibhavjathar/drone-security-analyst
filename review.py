@@ -6,8 +6,12 @@ from src.replay import replay
 
 st.set_page_config(page_title="Flight review", layout="wide")
 st.caption("FLIGHT REVIEW   /   LOCAL WORKSPACE")
-view = st.sidebar.radio("Workspace", ["Incident review", "Fleet health"])
+view = st.sidebar.radio("Workspace", ["Incident review", "Fleet health", "AI video inspection"])
 st.title(view)
+if view == "AI video inspection":
+    from src.inspection import render
+    render()
+    st.stop()
 if view == "Fleet health":
     from src.telemetry import demo
     import httpx

@@ -86,7 +86,7 @@ Return only a valid JSON object."""
     # call the API and hope it works
     try:
         response = _get_client().chat.completions.create(
-            model="llama-3.1-8b-instant",
+            model=os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b"),
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user",   "content": user_content},

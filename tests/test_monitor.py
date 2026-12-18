@@ -66,3 +66,37 @@ def test_fleet(monkeypatch):
     assert len(post(timestamp="2026-01-01T00:00:01Z", longitude=1, battery=15, altitude=90).json()["reasons"]) == 4
     assert post().status_code == 409
     assert len(client.get("/observations").json()) == 3
+
+
+def test_bounded_sampling_and_local_labels(tmp_path, monkeypatch):
+    from src import live_review
+    path = str(tmp_path / "demo.avi")
+    video = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"MJPG"), 2, (64, 64))
+    for _ in range(12):
+        video.write(np.zeros((64, 64, 3), dtype=np.uint8))
+    video.release()
+    rows = list(live_review.frames(path, 99))
+    assert len(rows) == 8 and len({i for i, _ in rows}) == 8
+    monkeypatch.setattr(live_review.subprocess, "run", Mock(return_value=Mock(stdout=b"[]")))
+    assert live_review.describe(rows[0][1]) == {"model":"Apple Vision", "labels":[]}
+
+
+def test_telemetry_restart(tmp_path):
+    from src.telemetry import Fleet, Sample
+    path = str(tmp_path / "readings.db")
+    point = Sample(device="d",timestamp="2026-01-01T00:00:00Z",latitude=2,longitude=3,battery=10,altitude=4)
+    Fleet(path).observe(point)
+    again = Fleet(path)
+    assert again.observe(point)["duplicate"]
+    assert len(again.rows) == 1 and again.rows[0]["reasons"]
+
+
+def test_extractive_selection(monkeypatch):
+    from src import live_review
+    mock = Mock()
+    mock.json.return_value = {"choices":[{"message":{"content":"2, 99, 1, vehicle is stationary"}}]}
+    monkeypatch.setattr(live_review.httpx, "post", Mock(return_value=mock))
+    rows = [{"frame":44,"labels":[{"label":"car"},{"label":"street"}]}]
+    assert live_review.summarize(rows) == "Frame 44 · street, car"
+    mock.json.return_value["choices"][0]["message"]["content"] = "No match"
+    assert "No verifiable" in live_review.summarize(rows)

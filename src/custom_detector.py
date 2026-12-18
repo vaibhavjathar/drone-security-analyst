@@ -82,7 +82,7 @@ Return JSON with matched rules only."""
 
         try:
             response = client.chat.completions.create(
-                model="llama-3.1-8b-instant",
+                model=os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b"),
                 messages=[
                     {"role": "system", "content": DETECTOR_SYSTEM_PROMPT},
                     {"role": "user",   "content": user_content},

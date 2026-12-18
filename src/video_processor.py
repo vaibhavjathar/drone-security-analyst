@@ -18,7 +18,7 @@ from groq import Groq
 
 
 DEFAULT_INTERVAL_SEC = 5
-DEFAULT_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
+DEFAULT_MODEL = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
 
 VISION_SYSTEM_PROMPT = """You are a security camera analyst monitoring an Indian property.
 Describe this surveillance frame in 2-3 sentences. Focus specifically on:

@@ -1,5 +1,7 @@
 """Read-only fleet health review. Thresholds are demonstration values."""
-from datetime import datetime
+import os
+import sqlite3
+from contextlib import closing
 from math import asin, cos, radians, sin, sqrt
 from threading import Lock
 from collections import deque
@@ -40,10 +42,17 @@ def evaluate(previous, point):
 
 
 class Fleet:
-    def __init__(self):
+    def __init__(self, path=None):
         self.last = {}
         self.rows = deque(maxlen=500)
         self.lock = Lock()
+        self.path = None
+        if path:
+            with closing(sqlite3.connect(path)) as db:
+                db.execute("CREATE TABLE IF NOT EXISTS readings (id INTEGER PRIMARY KEY, sample TEXT NOT NULL)")
+                for row in db.execute("SELECT sample FROM readings ORDER BY id"):
+                    self.observe(Sample.model_validate_json(row[0]))
+            self.path = path
 
     def observe(self, point):
         with self.lock:
@@ -55,6 +64,9 @@ class Fleet:
             reasons = evaluate(last, point)
             row = {"device": point.device, "timestamp": point.timestamp.isoformat(),
                    "battery": point.battery, "altitude": point.altitude, "reasons": reasons}
+            if self.path:
+                with closing(sqlite3.connect(self.path)) as db, db:
+                    db.execute("INSERT INTO readings(sample) VALUES (?)", (point.model_dump_json(),))
             self.last[point.device] = point
             self.rows.append(row)
             return row
@@ -72,7 +84,7 @@ def demo():
 
 
 app = FastAPI(title="Local fleet health")
-fleet = Fleet()
+fleet = Fleet(os.getenv("TELEMETRY_DB"))
 
 
 @app.post("/observations")

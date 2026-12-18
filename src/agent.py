@@ -108,7 +108,7 @@ class SecurityAgent:
         self.alerts: List[Dict[str, Any]] = []
 
         self.llm = ChatGroq(
-            model="llama-3.1-8b-instant",
+            model=os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b"),
             temperature=0,
         )
         self.agent_executor = self._build_agent()
