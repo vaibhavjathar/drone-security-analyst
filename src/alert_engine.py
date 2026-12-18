@@ -29,6 +29,7 @@ Three tiers:
     records but does NOT bother the owner.
 """
 
+import re
 from typing import List, Dict, Any, Optional
 
 
@@ -104,7 +105,7 @@ class AlertEngine:
                                  "lock broken", "lock cut", "door forced",
                                  "gate forced", "window broken"]
 
-        if any(k in all_text for k in forced_entry_keywords):
+        if any(re.search(r"\b" + re.escape(k) + r"\b", all_text) for k in forced_entry_keywords):
             alerts.append({
                 "rule":        "forced_entry",
                 "severity":    "critical",
@@ -115,9 +116,9 @@ class AlertEngine:
             })
 
         # ── Rule 3: Fire / smoke detected ─────────────────────────────────
-        fire_keywords = ["fire", "flame", "smoke", "burning", "blaze", "arson"]
 
-        if any(k in all_text for k in fire_keywords):
+        fire_text = re.sub(r"\b(?:no|without) (?:visible )?(?:fire|smoke|flames?)(?: or (?:fire|smoke|flames?))?\b", "", all_text)
+        if re.search(r"\b(?:fire|flames?|smoke|burning|blaze|arson)\b", fire_text):
             alerts.append({
                 "rule":        "fire_smoke",
                 "severity":    "critical",

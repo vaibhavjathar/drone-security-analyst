@@ -5,6 +5,7 @@ demo queries so you can see the system actually works.
 """
 
 import argparse
+from src.monitor import assess, record
 import os
 import sys
 
@@ -231,13 +232,7 @@ def main() -> None:
         info = processor.get_video_info()
         print(f"  Video: {info['path']}")
         print(f"  Duration: {info['duration_sec']}s | Extracting ~{info['estimated_extractions']} frames\n")
-        events = processor.generate_session()
-        # override GPS if provided via CLI
-        if args.lat != 0.0 or args.lon != 0.0:
-            for e in events:
-                e["latitude"] = args.lat
-                e["longitude"] = args.lon
-                e["altitude"] = args.alt
+        events = processor.extract_frames()
     else:
         events = DroneSimulator().generate_session()
 
@@ -251,7 +246,11 @@ def main() -> None:
     print(f"  {DIVIDER}")
     all_rule_alerts = []
 
+    processed = 0
     for frame in events:
+        processed += 1
+        if args.mode == "video" and (args.lat or args.lon):
+            frame.update(latitude=args.lat, longitude=args.lon, altitude=args.alt)
         # 1. update what we remember
         context_summary = context_manager.get_context_summary()
 
@@ -270,27 +269,8 @@ def main() -> None:
             location=frame["location"],
         )
 
-        # 3. index for searching later
-        indexer.index_frame(
-            frame_id=frame["frame_id"],
-            description=frame["description"],
-            metadata={
-                "timestamp":  frame["timestamp"],
-                "location":   frame["location"],
-                "objects":    analysis.get("objects", []),
-                "risk_level": analysis.get("risk_level", "low"),
-                "activity":   analysis.get("activity", ""),
-            },
-        )
-
-        # 4. let the agent think about it
-        agent.process_frame(frame, context_summary, analysis)
-
-        # 5. check the obvious rules
-        rule_alerts = alert_engine.check(
-            frame, analysis,
-            repeat_objects=context_manager.get_repeat_objects(threshold=3),
-        )
+        rule_alerts = assess(frame, analysis, alert_engine,
+                             context_manager.get_repeat_objects(threshold=3))
 
         # 5b. check custom NL detection rules (if any)
         if custom_rules:
@@ -302,31 +282,26 @@ def main() -> None:
 
         all_rule_alerts.extend(rule_alerts)
 
-        # 5c. override risk level based on rule engine alerts
-        #     VLM might say "low" but if a CRITICAL alert fired, risk is "high"
-        final_risk = analysis.get("risk_level", "low")
-        if rule_alerts:
-            has_critical = any(a.get("severity") == "critical" for a in rule_alerts)
-            if has_critical:
-                final_risk = "high"
-            else:
-                final_risk = "medium"
-            analysis["risk_level"] = final_risk
-
-        # 6. write it down
-        logger.log_event(
-            frame_id=frame["frame_id"],
-            timestamp=frame["timestamp"],
-            location=frame["location"],
-            objects=analysis.get("objects", []),
-            activity=analysis.get("activity", ""),
-            risk_level=final_risk,
-            is_alert=len(rule_alerts) > 0,
-            alert_message=rule_alerts[0].get("description") if rule_alerts else None,
-            latitude=frame.get("latitude"),
-            longitude=frame.get("longitude"),
-            altitude=frame.get("altitude"),
-        )
+        record(logger, frame, analysis, rule_alerts)
+        final_risk = analysis["risk_level"]
+        try:
+            # 3. index for searching later
+            indexer.index_frame(
+                frame_id=frame["frame_id"],
+                description=frame["description"],
+                metadata={
+                    "timestamp":  frame["timestamp"],
+                    "location":   frame["location"],
+                    "objects":    analysis.get("objects", []),
+                    "risk_level": analysis.get("risk_level", "low"),
+                    "activity":   analysis.get("activity", ""),
+                },
+            )
+    
+            # 4. let the agent think about it
+            agent.process_frame(frame, context_summary, analysis)
+        except Exception as exc:
+            print(f"Optional enrichment unavailable: {type(exc).__name__}")
 
         # 7. remember this for next frame
         context_manager.add_event({
@@ -345,10 +320,10 @@ def main() -> None:
 
     # all frames done
     print(f"\n{'═' * 60}")
-    print(f"  Session complete. {len(events)} frames processed.")
+    print(f"  Session complete. {processed} frames processed.")
     print(
         f"  Events logged: {logger.get_event_count()} | "
-        f"Alerts fired: {logger.get_alert_count() + len(all_rule_alerts)}"
+        f"Stored alerts (all sessions): {logger.get_alert_count()}"
     )
 
     # bonus 1: summary

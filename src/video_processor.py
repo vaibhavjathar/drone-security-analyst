@@ -54,6 +54,8 @@ class VideoProcessor:
         if not os.path.isfile(video_path):
             raise FileNotFoundError(f"Video file not found: {video_path}")
 
+        if interval_sec <= 0:
+            raise ValueError("Interval must be positive")
         self.video_path = video_path
         self.interval_sec = interval_sec
         self.location = location
@@ -65,6 +67,9 @@ class VideoProcessor:
             raise ValueError(f"Cannot open video file: {video_path}")
 
         self.fps = self._cap.get(cv2.CAP_PROP_FPS)
+        if self.fps <= 0:
+            self._cap.release()
+            raise ValueError("Missing video frame rate")
         self.total_frames = int(self._cap.get(cv2.CAP_PROP_FRAME_COUNT))
         self.duration_sec = self.total_frames / self.fps if self.fps > 0 else 0
 

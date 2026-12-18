@@ -79,6 +79,7 @@ class EventLogger:
         latitude: Optional[float] = None,
         longitude: Optional[float] = None,
         altitude: Optional[float] = None,
+        rule_alerts=None,
     ) -> None:
         """Persist a processed frame event."""
         # convert objects to a string if needed
@@ -108,6 +109,11 @@ class EventLogger:
                     altitude,
                 ),
             )
+            for alert in rule_alerts or []:
+                conn.execute(
+                    "INSERT INTO alerts (timestamp,location,description,severity,created_at) VALUES (?,?,?,?,?)",
+                    (timestamp, location, alert["description"], alert["severity"],
+                     datetime.now(timezone.utc).isoformat()))
             conn.commit()
         finally:
             conn.close()

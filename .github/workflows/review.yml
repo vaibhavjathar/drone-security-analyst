@@ -1,0 +1,17 @@
+name: Drone review
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-review.txt pytest
+      - run: python -m compileall -q src main.py review.py && python -m pytest -q tests/test_monitor.py tests/test_logger_gps.py tests/test_custom_detector.py

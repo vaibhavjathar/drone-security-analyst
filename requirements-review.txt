@@ -1,0 +1,5 @@
+groq
+streamlit>=1.40,<2
+python-dotenv
+opencv-python-headless
+numpy
