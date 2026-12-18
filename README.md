@@ -1,8 +1,10 @@
 # Drone Security Analyst Agent
 
+[Launch the local review dashboard and fleet API without credentials](REVIEW.md)
+
 An AI-powered drone surveillance agent that watches live video footage, understands what it sees, and fires real-time security alerts when a genuine threat is detected. Built for Indian property security — residential compounds, farmhouses, warehouses, and gated societies.
 
-The agent uses a dual-layer detection system: an AI reasoning engine (LangChain + Groq) that understands context and nuance, and a deterministic rule engine with 9 security rules that fires regardless of what the AI decides. If the AI goes down, the rules still catch everything. Zero tolerance for false alerts.
+The agent uses a dual-layer detection system: an AI reasoning engine (LangChain + Groq) that understands context and nuance, and a deterministic rule engine with 9 security rules that fires regardless of what the AI decides. If the AI goes down, the rules can still evaluate available descriptions. Review each alert against its source. Both missed detections and false positives are possible.
 
 ---
 
@@ -19,7 +21,7 @@ Video Feed ──> Frame Extraction ──> Vision AI ──> Threat Analysis �
 
 3. **Threat Detection** — Two systems run in parallel:
    - **AI Agent** (LangChain) — reasons about context, spots patterns like "this vehicle was here 20 minutes ago"
-   - **Rule Engine** — 9 deterministic rules across 3 severity tiers. No API dependency. Never hallucinates. If someone climbs the wall, you get an alert. Period.
+   - **Rule Engine** — 9 deterministic rules across 3 severity tiers. No API dependency. Never hallucinates. Rule coverage depends on the input description.
 
 4. **Logging & Visualization** — Every frame is stored in SQLite (structured audit trail) and ChromaDB (semantic search). A Streamlit dashboard shows events, alerts, frame thumbnails, and a geospatial heatmap.
 

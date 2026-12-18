@@ -5,9 +5,39 @@ from src.logger import EventLogger
 from src.replay import replay
 
 st.set_page_config(page_title="Flight review", layout="wide")
-st.caption("FLIGHT REVIEW   /   DEMO 01   /   SYNTHETIC DATA")
-st.title("Incident review")
-st.write("Review a simulated day of observations. Each finding links back to its source frame.")
+st.caption("FLIGHT REVIEW   /   LOCAL WORKSPACE")
+view = st.sidebar.radio("Workspace", ["Incident review", "Fleet health"])
+st.title(view)
+if view == "Fleet health":
+    from src.telemetry import demo
+    import httpx
+    import pandas as pd
+    live = st.checkbox("Use local observations instead of synthetic data")
+    if live:
+        st.button("Refresh")
+        try:
+            response = httpx.get("http://127.0.0.1:8100/observations", timeout=2, trust_env=False)
+            response.raise_for_status()
+            rows = response.json()
+        except httpx.HTTPError:
+            st.warning("Start the telemetry API on port 8100.")
+            st.stop()
+    else:
+        rows = demo()
+    if not rows:
+        st.info("Waiting for the first observation.")
+        st.stop()
+    st.caption("Passive monitoring · Demo thresholds · No flight controls")
+    table = pd.DataFrame(rows)
+    st.metric("Devices", table.device.nunique())
+    st.line_chart(table, x="timestamp", y="battery", color="device")
+    flagged = [r for r in rows if r["reasons"]]
+    st.write(f"{len(flagged)} flagged observations")
+    for row in reversed(flagged):
+        st.text(f'{row["device"]} · {row["timestamp"]} · ' + " · ".join(row["reasons"]))
+    st.download_button("Export health report", json.dumps(rows, indent=2), "health.json")
+    st.stop()
+st.write("Review a simulated day of observations. Each finding refers back to its source frame.")
 if "report" not in st.session_state:
     with TemporaryDirectory() as folder:
         st.session_state.report = replay(EventLogger(folder + "/demo.db"))

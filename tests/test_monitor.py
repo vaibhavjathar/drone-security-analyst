@@ -42,6 +42,27 @@ def test_dashboard():
     app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "review.py")).run(timeout=30)
     assert not app.exception
     assert app.metric[0].value == "20"
-    app.radio[0].set_value("Critical").run()
+    next(x for x in app.radio if x.label == "Severity").set_value("Critical").run()
     assert not app.exception
     assert all("Critical" in row.value for row in app.subheader)
+
+    app.sidebar.radio[0].set_value("Fleet health").run()
+    assert not app.exception
+    assert app.metric[0].value == "2"
+
+
+def test_fleet(monkeypatch):
+    from fastapi.testclient import TestClient
+    from src import telemetry
+    monkeypatch.setattr(telemetry, "fleet", telemetry.Fleet())
+    client = TestClient(telemetry.app)
+    row = dict(device="a", timestamp="2026-01-01T00:00:00Z", latitude=0, longitude=0,
+               battery=65, altitude=30)
+    post = lambda **kw: client.post("/observations", json={**row, **kw})
+    assert not post().json()["reasons"]
+    assert post().json()["duplicate"]
+    assert post(latitude=100).status_code == 422
+    assert not post(device="b", longitude=10).json()["reasons"]
+    assert len(post(timestamp="2026-01-01T00:00:01Z", longitude=1, battery=15, altitude=90).json()["reasons"]) == 4
+    assert post().status_code == 409
+    assert len(client.get("/observations").json()) == 3
